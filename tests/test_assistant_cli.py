@@ -1,5 +1,6 @@
 """Tests for the `assistant` CLI's setup, notify, job and addon, with a fake claude, systemctl, sudo
 and crontab and a fake Bot API."""
+import ast
 import fcntl
 import hashlib
 import json
@@ -8,10 +9,33 @@ import re
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 
 from conftest import ALICE_CHAT, BIN, BOB_CHAT, FakeClaude, FakeProc, session_env
+
+ADD_IN_FOLDERS = (BIN.parent / "addons", BIN.parent / "lib" / "multiclaude" / "addons")
+
+
+def add_ins_of_the_repo():
+    """ALL, read from the add-ins package's source: these tests run the CLI on a copy of the checkout and
+    import nothing of the library."""
+    source = (ADD_IN_FOLDERS[1] / "__init__.py").read_text()
+    return next(set(ast.literal_eval(node.value)) for node in ast.parse(source).body
+                if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "ALL" for t in node.targets))
+
+
+REPOS_ADD_INS = add_ins_of_the_repo()
+
+
+def repos_own(folder, names):
+    """copytree's ignore: __pycache__, and add-ins installed beside the repo's own (kept out of git), so
+    every checkout tests the same add-ins."""
+    if Path(folder) not in ADD_IN_FOLDERS:
+        return {"__pycache__"} & set(names)
+    return {name for name in names
+            if name != "__init__.py" and Path(name).stem.replace("_", "-") not in REPOS_ADD_INS}
 
 
 class Home:
@@ -21,12 +45,12 @@ class Home:
         self.home = tmp_path / "home"
         self.root = self.home / "assistant"
         (self.root / "bin").mkdir(parents=True)
-        shutil.copytree(BIN.parent / "lib", self.root / "lib", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(BIN.parent / "lib", self.root / "lib", ignore=repos_own)
         for path in BIN.iterdir():
             if path.is_file():
                 shutil.copy2(path, self.root / "bin" / path.name)
         for folder in ("addons", "system", "templates"):
-            shutil.copytree(BIN.parent / folder, self.root / folder)
+            shutil.copytree(BIN.parent / folder, self.root / folder, ignore=repos_own)
         (self.root / "users.json").write_text(json.dumps(
             {"alice": {"telegram_id": ALICE_CHAT, "display": "Alice", "role": "owner"}}))
         (self.home / "workspaces" / "alice").mkdir(parents=True)
