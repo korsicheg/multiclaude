@@ -37,6 +37,17 @@ Add-ins are in the repo but off until the owner turns them on. The core works fu
 | [backup](addons/backup/README.md) | Every night, everyone's settings, memory and files, and the bot's own, go into an encrypted backup off the machine | restic, and somewhere to keep the backups |
 | [service-notify](addons/service-notify/README.md) | Programs on the machine message the owner with pictures and buttons, and get the presses back, with no assistant in the loop | Nothing |
 
+### Add-ins in other repos
+
+Some add-ins live in their own repositories and install beside the repo's own. Each comes with an install script that touches no tracked file, so `git pull` here stays clean. These two are by [Hustilin-Y](https://github.com/Hustilin-Y):
+
+| Add-in | What it does |
+| --- | --- |
+| [cad-workshop](https://github.com/Hustilin-Y/cad-workshop) | A person's assistant designs parts for 3D printing as code (build123d), reworks downloaded models, checks them and sends the preview and the print files |
+| [bambu](https://github.com/Hustilin-Y/bambu-mcp) | A person's assistant runs their Bambu Lab printer through bambu-mcp: status, camera, spools, slicing, costs; a print starts only when they press its button |
+
+Clone the repo, run its `multiclaude/install.sh`, then `assistant addon enable <name>`. Its `multiclaude/addon/README.md` has the details.
+
 ## Requirements
 
 [Preparing a fresh VM](#preparing-a-fresh-vm) below sets all of this up on a new Ubuntu server.
