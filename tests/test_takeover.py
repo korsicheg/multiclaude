@@ -459,6 +459,14 @@ def test_the_page_shows_the_task_as_plain_text_under_a_strict_policy(page):
     assert headers["Cache-Control"] == "no-store" and headers["Referrer-Policy"] == "no-referrer"
 
 
+def test_the_page_has_a_paste_box_where_a_phone_shows_its_paste(page):
+    """The hidden textarea that types into the browser can't show a phone's Paste menu; a box of the page's own can."""
+    body = fetch(page.url)[2].decode()
+
+    assert '<textarea id="paste-text"' in body and 'id="paste-type"' in body
+    assert re.search(r"#paste-text \{[^}]*-webkit-touch-callout: default", body)
+
+
 def test_the_frame_endpoint_serves_the_latest_frame_once_it_is_newer(page):
     assert fetch(page.url + "frame?after=0")[0] == 204  # none yet, after FRAME_WAIT
     page.stream.take(frame_message(jpeg(1280, 633)))
