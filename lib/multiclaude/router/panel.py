@@ -69,10 +69,13 @@ def address():
 
 
 def set_menu_button():
-    """Have the button by every private chat's message box open the panel."""
+    """Have the button by every private chat's message box open the panel, or what an add-in that's
+    on opens there instead (menu_button)."""
     url = address()
     if url:
-        telegram.api("setChatMenuButton", menu_button={"type": "web_app", "text": MENU_BUTTON, "web_app": {"url": url}})
+        button = addons.through("menu_button", {"text": MENU_BUTTON, "url": url})
+        telegram.api("setChatMenuButton", menu_button={"type": "web_app", "text": button["text"],
+                                                       "web_app": {"url": button["url"]}})
 
 
 # --- what a setting may be set to: the value to save, or ValueError saying why not ---
@@ -92,7 +95,19 @@ def valid_timezone(value):
     return str(value)
 
 
-SETTINGS = {"display": valid_display, "timezone": valid_timezone}
+LANGUAGES = ("en", "ru", "uk")  # the panel's own (relay/public/app/i18n.js)
+
+
+def valid_language(value):
+    """The panel's language, or "" to go back to the one Telegram says the person uses."""
+    if value in ("", None):
+        return ""
+    if value not in LANGUAGES:
+        raise ValueError(f"The panel has no language {value!r}.")
+    return value
+
+
+SETTINGS = {"display": valid_display, "timezone": valid_timezone, "language": valid_language}
 
 
 def addon_settings():
@@ -103,8 +118,9 @@ def addon_settings():
 # --- what the page shows ---
 
 def person_part(person):
-    """Their settings, the add-ins' as they are in their users.json entry (None when not set)."""
-    return {"display": person.display, "timezone": person.timezone,
+    """Their settings, the add-ins' as they are in their users.json entry (None when not set), and
+    the panel's language (None: the one Telegram says)."""
+    return {"display": person.display, "timezone": person.timezone, "language": person.get("language"),
             **{field: person.get(field) for field in addon_settings()}}
 
 
