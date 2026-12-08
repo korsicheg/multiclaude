@@ -195,6 +195,8 @@ function render() {
   section("profile", "Profile", profileRows(), profileNote());
   if (addonOn("quiet-hours")) section("quiet", "Quiet hours", quietRows(), quietNote());
   else document.getElementById("quiet")?.remove();
+  if (addonOn("chat-tidy")) section("tidy", "Tidy chat", tidyRows(), tidyNote());
+  else document.getElementById("tidy")?.remove();
 }
 
 /* Whether the owner has an add-in on: its settings show only then. */
@@ -669,6 +671,16 @@ function quietNote() {
   const quiet = start <= end ? start <= time && time < end : time >= start || time < end;
   return quiet ? `🌙 Quiet now, until ${end}. Messages arrive without a sound.`
     : `Messages arrive without a sound from ${start} to ${end}.`;
+}
+
+function tidyRows() {
+  return [el("div", { className: "row" }, el("span", { className: "label" }, "Delete old messages"),
+    toggle(Boolean(expected(snapshot.person.chat_tidy, settingPick("chat_tidy"))), (on) => setting("chat_tidy", on)))];
+}
+
+function tidyNote() {
+  return "Telegram lets " + botName() + " delete messages only until they're 2 days old, so /clear leaves older ones behind. "
+    + "When it's on, they go just before that. Checklists stay.";
 }
 
 function setting(field, value) {

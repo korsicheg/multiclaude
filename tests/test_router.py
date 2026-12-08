@@ -787,6 +787,23 @@ def test_wipe_chats_posts_the_note_before_deleting_anything_and_keeps_it(r, desk
     assert (r.telegram.MESSAGES / ALICE_CHAT).read_text().split()[0] == str(note)  # for the next /clear
 
 
+def test_wipe_chats_says_which_messages_stayed_too_old_to_delete(r, desk, monkeypatch):
+    monkeypatch.setattr(r.work.threading, "Thread", InlineThread)
+    now = int(time.time())
+    r.telegram.MESSAGES.mkdir(parents=True)
+    (r.telegram.MESSAGES / ALICE_CHAT).write_text(f"1 {now - 3 * 86400}\n2 {now - 50 * 3600}\n3 {now - 60}\n")
+    first, last = (r.work.users.local_day_and_time(ALICE_CHAT, now - hours * 3600) for hours in (72, 50))
+
+    r.work.wipe_chats(desk.users["alice"], "🧹 Cleared.")
+
+    assert sent(r, ALICE_CHAT) == [
+        f"🧹 Cleared.\n\n⚠️ 2 older messages from {first} to {last} stayed in this chat: Telegram lets a bot delete "
+        "only messages less than 48 hours old. To delete them yourself, long-press one, tap Select, mark the rest "
+        "and tap Delete."]
+    deleted = [m for method, p in r.api_calls if method == "deleteMessages" for m in p["message_ids"]]
+    assert deleted == [3]
+
+
 def test_delete_history_sweeps_the_ids_it_never_recorded_between_the_recorded_ones(r, monkeypatch):
     deleted, swept = [], []
     monkeypatch.setattr(r.work.threading, "Thread", InlineThread)
@@ -1598,7 +1615,7 @@ def test_a_message_is_held_while_telegram_cant_be_reached_and_keeps_its_place(r)
     r.telegram.send(ALICE_CHAT, "two")
 
     assert sent(r, ALICE_CHAT) == ["one", "two"] and r.telegram.Outbox.chats() == []
-    assert r.telegram.ChatHistory(ALICE_CHAT).take_deletable() == [901, 902]
+    assert r.telegram.ChatHistory(ALICE_CHAT).take().deletable == [901, 902]
 
 
 def test_held_messages_go_out_once_telegram_can_be_reached(r, desk, monkeypatch):

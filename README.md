@@ -36,6 +36,7 @@ Add-ins are in the repo but off until the owner turns them on. The core works fu
 | [skill-notes](addons/skill-notes/README.md) | A quiet note in the chat whenever an assistant loads a skill | Nothing |
 | [backup](addons/backup/README.md) | Every night, everyone's settings, memory and files, and the bot's own, go into an encrypted backup off the machine | restic, and somewhere to keep the backups |
 | [service-notify](addons/service-notify/README.md) | Programs on the machine message the owner with pictures and buttons, and get the presses back, with no assistant in the loop | Nothing |
+| [chat-tidy](addons/chat-tidy/README.md) | A person's Telegram messages are deleted just before they turn 48 hours old, after which a bot can't delete them | Nothing |
 
 ### Add-ins in other repos
 
@@ -229,7 +230,7 @@ assistant addon disable <name>
 
 Enabling runs the add-in's own setup, if it has one (voice-notes installs Whisper, stickers its renderer, slack checks its tokens, backup starts its repository), and disabling its teardown (backup takes its cron line out). Enabling lists it in `config.json`, adds its rules to the assistants' rules, restarts the router and prints anything left to do. Each assistant reads its new rules from its next `/clear` or restart. Each add-in's README says what it needs and how to set it up:
 
-- [slack](addons/slack/README.md), [siri](addons/siri/README.md), [voice-notes](addons/voice-notes/README.md), [stickers](addons/stickers/README.md), [locations](addons/locations/README.md), [reminders](addons/reminders/README.md), [quiet-hours](addons/quiet-hours/README.md), [model-fallback](addons/model-fallback/README.md), [skill-notes](addons/skill-notes/README.md), [backup](addons/backup/README.md), [service-notify](addons/service-notify/README.md)
+- [slack](addons/slack/README.md), [siri](addons/siri/README.md), [voice-notes](addons/voice-notes/README.md), [stickers](addons/stickers/README.md), [locations](addons/locations/README.md), [reminders](addons/reminders/README.md), [quiet-hours](addons/quiet-hours/README.md), [model-fallback](addons/model-fallback/README.md), [skill-notes](addons/skill-notes/README.md), [backup](addons/backup/README.md), [service-notify](addons/service-notify/README.md), [chat-tidy](addons/chat-tidy/README.md)
 
 ## Adding people
 
@@ -249,7 +250,7 @@ A person's entry in `users.json` can also hold `"timezone"` (an IANA name such a
 
 | Command | What it does |
 | --- | --- |
-| `/clear` | Clears your assistant's conversation (memory is kept), first reloading its plugins and skills so it starts on their latest versions, and deletes your chat with the bot from the last 48 hours. While your assistant is busy, `/clear` waits for it to finish and says so, with a **Cancel** button. |
+| `/clear` | Clears your assistant's conversation (memory is kept), first reloading its plugins and skills so it starts on their latest versions, and deletes your chat with the bot from the last 48 hours. Telegram doesn't let a bot delete older messages, so its note says how many stayed (the chat-tidy add-in deletes them before they get that old). While your assistant is busy, `/clear` waits for it to finish and says so, with a **Cancel** button. |
 | `/restart` | A harder `/clear`: ends your assistant's Claude Code process at once, even mid-task or stuck, and starts a new one with a new conversation. That also reloads its MCP servers, plugins and settings. Memory, files and session-only `/model` and `/effort` switches stay. |
 | `/stop` | Stops what your assistant is doing, like pressing Esc in its terminal, and what it runs in the background, such as an OpenCode run. A message it hadn't started to answer is taken back. Messages you sent meanwhile still come next. |
 | `/usage` | Context used, session cost, model and effort, the plan's limits, and what all sessions have cost so far, per person |
