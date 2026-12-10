@@ -15,7 +15,7 @@ from multiclaude import users as registry
 from multiclaude.channels import TelegramChat
 from multiclaude.log import log
 from multiclaude.router import (about, asks, hibernate, limits, mcp_login, panel, plugins, poller, recovery, relay_entrance,
-                                switching, telegram_entrance, usage, work)
+                                switching, telegram_entrance, told, usage, work)
 from multiclaude.router import inbound as messages
 from multiclaude.router.session import Session
 from multiclaude.router.upgrade import Upgrader
@@ -159,6 +159,7 @@ class Desk:
         for envelope in self.relay.waiting() if self.relay else []:
             survive("routing from the relay", self.relay_inbound, envelope)
         survive("taking reload requests", plugins.take_reload_requests, self.users, now)
+        survive("taking messages from programs", told.take, self.users, now)
         for user in list(self.users.values()):
             survive(f"{user.name}'s assistant", self.tend, user, now)
         for outage in self.network.take_ended():

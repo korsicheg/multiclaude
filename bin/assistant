@@ -772,6 +772,27 @@ restart_router() {
   sudo systemctl restart assistant-watcher && echo "Restarted the router."
 }
 
+# A program hands that person's assistant a message (an e-mail they sent to its address, say), which the
+# router types in like one of theirs, under a header saying where it comes from (router/told.py).
+cmd_tell() {
+  local user source intro body
+  user=$(pick_user "$@"); [ "${1:-}" = "--user" ] && shift 2
+  [ "${1:-}" = "--from" ] && [ $# -eq 3 ] && [ -n "$2" ] && [ -n "$3" ] \
+    || die 'usage: assistant tell [--user <name>] --from "<where it comes from>" "<what it is>" < message'
+  source=$2 intro=$3
+  [ -n "$(user_field "$user" telegram_id)" ] || die "unknown user '$user' (see $USERS)"
+  body=$(cat)
+  [ -n "${body//[[:space:]]/}" ] || die "the message on stdin is empty"
+  mkdir -p "$ROOT/state/told/$user"
+  local name; name="$ROOT/state/told/$user/$(date +%s%N)"
+  # Written aside and renamed, so the router never reads half a message.
+  printf '%s' "$body" | python3 -I -c 'import json, sys, time
+json.dump({"from": sys.argv[1], "intro": sys.argv[2], "body": sys.stdin.read(), "at": time.time()}, sys.stdout)' \
+    "$source" "$intro" > "$name.tmp"
+  mv "$name.tmp" "$name.json"
+  echo "The router types it into $user's assistant once it's free."
+}
+
 cmd_notify() {
   local user text id
   user=$(pick_user "$@"); [ "${1:-}" = "--user" ] && shift 2
@@ -812,6 +833,7 @@ assistant wake <name>           Start a user's assistant that was put to sleep w
 assistant job [--user <name>] [--now] [--tools <tools>] [--deny <tools>] [--model <model>] "<task>"
                                 Run a one-shot task in that user's workspace and send them
                                 the result (used by cron; default user: the owner); with
+                                --now, its messages don't wait for a pause in the chat; with
                                 --tools, only those built-in tools and no MCP servers; with
                                 --deny, never those tools; with --model, that model
 assistant reload-plugins [--user <name>]
@@ -822,6 +844,10 @@ assistant background [--user <name>] <pid> "<what>"
                                 (default: the assistant running it), so their /stop ends it too
 assistant notify [--user <name>] "<msg>"
                                 Send a Telegram message to one user (default: the owner)
+assistant tell [--user <name>] --from "<source>" "<what it is>" < message
+                                Hand that user's assistant a message from a program (an e-mail
+                                to its address, say): the router types it in, headed
+                                "[<source> · <time>] <what it is>"
 assistant cron add [--user <name>] "<purpose>" "<cron line>"...
                                 Add a job of that user's (default: the assistant running it,
                                 else the owner) to the shared crontab, under its
@@ -864,6 +890,7 @@ case "${1:-help}" in
   start|stop|restart) sudo systemctl "$1" assistant ;;
   job)     shift; cmd_job "$@" ;;
   notify)  shift; cmd_notify "$@" ;;
+  tell)    shift; cmd_tell "$@" ;;
   reload-plugins) shift; cmd_reload_plugins "$@" ;;
   background) shift; cmd_background "$@" ;;
   cron)    shift; cmd_cron "$@" ;;

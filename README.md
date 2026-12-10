@@ -333,6 +333,7 @@ assistant start|stop|restart    # front desk, every assistant and the router
 assistant start-users           # start any person's assistant that isn't running, unless it's asleep while idle
 assistant wake <name>           # start an assistant that was put to sleep while idle
 assistant notify [--user <name>] "text"         # a Telegram message to one person (default: the owner)
+assistant tell [--user <name>] --from "source" "what it is" < message   # a program's message, typed into that person's assistant
 assistant background [--user <name>] <pid> "what"   # a process an assistant runs in the background, for /stop to end
 assistant job [--user <name>] [--now] [--model <m>] [--deny <tools>] "instructions"   # a one-shot task whose answer goes to that person
 assistant cron add|remove [--user <name>] …   # a person's job in the shared crontab, never touching anyone else's

@@ -458,6 +458,23 @@ def test_an_envelope_from_the_relay_that_nothing_takes_is_dropped(r, desk, capsy
     assert "a 'voice' envelope, which nothing that's on takes; dropped" in capsys.readouterr().err
 
 
+def test_a_message_a_program_hands_an_assistant_is_typed_in_under_where_it_comes_from(r, desk):
+    from multiclaude.router import told
+    told_alice = {"from": "Email from Alice", "intro": "She sent this to your address.",
+                  "body": "Compare the invoice with the quote.", "at": 1791493200}
+    write_json(r.paths.TOLD / "alice" / "1.json", told_alice)
+    write_json(r.paths.TOLD / "alice" / "2.json", {**told_alice, "body": " "})
+    write_json(r.paths.TOLD / "nobody" / "3.json", told_alice)
+
+    told.take(desk.users, time.time())
+
+    (item,) = desk.users["alice"].queue
+    assert isinstance(item, r.work.Deliver) and desk.users["alice"].turn.busy
+    assert item.header == "[Email from Alice · 2026-10-08 21:00 UTC] She sent this to your address."
+    assert item.body == "Compare the invoice with the quote."
+    assert list(r.paths.TOLD.glob("*/*.json")) == []
+
+
 def test_with_no_config_json_messages_are_routed_and_no_addin_acts(r, desk):
     assert not r.paths.CONFIG.exists()
     alice = desk.users["alice"]

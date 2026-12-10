@@ -221,6 +221,29 @@ def test_a_job_that_cant_wait_sends_at_once(home):
     assert home.fake.calls[0]["env"]["ASSISTANT_JOB"] == "now" and home.fake.calls[0]["stdin"] == "leave-now alert"
 
 
+def test_tell_leaves_a_message_for_the_router_to_type_into_the_assistant(home):
+    r = home.run("tell", "--user", "alice", "--from", "Email from Alice", "She sent this to your address.",
+                 typed="Compare the invoice\nwith the quote.")
+
+    assert r.returncode == 0, r.stderr
+    (waiting,) = (home.root / "state" / "told" / "alice").iterdir()
+    told = json.loads(waiting.read_text())
+    assert waiting.suffix == ".json" and abs(told.pop("at") - time.time()) < 60
+    assert told == {"from": "Email from Alice", "intro": "She sent this to your address.",
+                    "body": "Compare the invoice\nwith the quote."}
+
+
+@pytest.mark.parametrize("args, typed, error", [
+    (["--user", "alice", "--from", "Email", "intro"], " \n", "the message on stdin is empty"),
+    (["--user", "alice", "Email", "intro"], "hi", "usage: assistant tell"),
+    (["--user", "zed", "--from", "Email", "intro"], "hi", "unknown user 'zed'"),
+])
+def test_tell_refuses_a_message_it_cant_place(home, args, typed, error):
+    r = home.run("tell", *args, typed=typed)
+    assert r.returncode != 0 and error in r.stderr
+    assert not (home.root / "state" / "told").exists()
+
+
 def test_a_job_marks_its_folder_trusted_so_its_allowed_tools_count(home):
     (home.home / ".claude.json").write_text(json.dumps({"projects": {"/elsewhere": {"x": 1}}, "theme": "dark"}))
     home.fake.on(["-p"], stdout=job_answer("NOTHING"))
