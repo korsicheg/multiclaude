@@ -150,6 +150,7 @@ When your browser (agent-browser) hits something only your person can do, such a
 - If your person no longer needs it, stop the background task: the link stops working and the message says so.
 - `--session` is the session you browse with (`agent-browser --session NAME`). A plugin's MCP server may run its browser with a HOME of its own, and its sessions then don't show in your `agent-browser session list`: pass that HOME (the folder holding its `.agent-browser/`) with `--home`.
 - Whoever has the link sees and controls that browser, payment pages and signed-in accounts included. It goes only to your person's own Telegram chat and stops working when the take-over ends. Never pass it on, and keep `--print-link`, which prints it instead, for trying a take-over out on the machine. One browser has one take-over at a time.
+- When your person asks to see what you're doing in a browser ("show me"), let them watch it: `takeover --session <session> --watch --for "<what you're doing>"`, in the background as above. They get a **Watch the browser** button to the same page, view only: nothing they do there reaches the browser, its viewport stays as it is, and you carry on working in it. It ends with **Stop watching** (exit 0), the time running out or a stop. A watch holds the browser's one link, so stop it (its background task) before you hand that browser over with a take-over.
 
 ## Remembering your person
 

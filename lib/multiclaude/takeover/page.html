@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=8, interactive-widget=resizes-visual">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<title>Your turn · {{BOT_NAME}}</title>
+<title>{{TITLE}} · {{BOT_NAME}}</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -39,6 +39,9 @@
   #more-toggle { flex: none; width: 30px; height: 30px; padding: 0; color: var(--muted); font-weight: 700; }
   #cant { flex: none; padding: 5px 10px; font-size: 14px; color: var(--muted); }
   #done { flex: none; padding: 6px 16px; border-color: var(--done); background: var(--done); color: var(--done-fg); font-weight: 700; }
+  #stop-watching { flex: none; padding: 6px 14px; font-weight: 600; }
+  /* A watch shows the browser only: the take-over's controls give way to Stop watching. */
+  [data-mode="watch"] .take-over-only, [data-mode="take-over"] .watch-only { display: none !important; }
   #more {  /* the task in full, how it's going and how it works, over the browser so it keeps its size */
     position: absolute; top: 100%; left: 0; right: 0; max-height: 60vh; overflow: auto; padding: 12px 16px 4px;
     background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
@@ -110,19 +113,21 @@
   body:not(.mouse) .mouse-only, .mouse .touch-only { display: none !important; }
 </style>
 </head>
-<body data-bot="{{BOT_NAME}}" data-expires="{{EXPIRES}}">
+<body data-bot="{{BOT_NAME}}" data-expires="{{EXPIRES}}" data-mode="{{MODE}}">
 <header id="top">
   <div id="bar">
     <button type="button" id="task" aria-expanded="false" aria-controls="more">{{TASK}}</button>
     <button type="button" id="more-toggle" aria-label="How it works" aria-controls="more">?</button>
-    <button type="button" id="cant">I can't do it</button>
-    <button type="button" id="done">Done</button>
+    <button type="button" id="cant" class="take-over-only">I can't do it</button>
+    <button type="button" id="done" class="take-over-only">Done</button>
+    <button type="button" id="stop-watching" class="watch-only">Stop watching</button>
   </div>
   <div id="more" hidden>
     <p id="task-full">{{TASK}}</p>
     <p id="status"><span id="state-text">Connecting…</span> · <span id="time-left"></span></p>
-    <p class="help touch-only">Tap to click and drag to scroll. To press and drag, as on a slider or a "press and hold" button, touch and hold until a ring shows, then move. Pinch to zoom in. Tapping a text box brings up your keyboard; if it doesn't, tap ⌨. To paste, tap the text box in the page, then 📋: paste into the box that opens and tap Type it.</p>
-    <p class="help mouse-only">Click, drag and scroll in the browser as usual. Click in the page, then type: your keyboard types into it.</p>
+    <p class="help take-over-only touch-only">Tap to click and drag to scroll. To press and drag, as on a slider or a "press and hold" button, touch and hold until a ring shows, then move. Pinch to zoom in. Tapping a text box brings up your keyboard; if it doesn't, tap ⌨. To paste, tap the text box in the page, then 📋: paste into the box that opens and tap Type it.</p>
+    <p class="help take-over-only mouse-only">Click, drag and scroll in the browser as usual. Click in the page, then type: your keyboard types into it.</p>
+    <p class="help watch-only">You're watching {{BOT_NAME}} work in its browser, live. Nothing you do here reaches it. Pinch to zoom in.</p>
   </div>
 </header>
 <main id="view">
@@ -132,9 +137,9 @@
   </div>
   <p id="state" class="float" role="status">Connecting…</p>
   <p id="ended-note" role="status"></p>
-  <button type="button" id="keyboard" class="float touch-only" aria-label="Type">⌨<span class="label">Type</span></button>
-  <button type="button" id="paste-open" class="float touch-only paste-open" aria-label="Paste">📋</button>
-  <div id="typing-keys" class="touch-only">
+  <button type="button" id="keyboard" class="float touch-only take-over-only" aria-label="Type">⌨<span class="label">Type</span></button>
+  <button type="button" id="paste-open" class="float touch-only take-over-only paste-open" aria-label="Paste">📋</button>
+  <div id="typing-keys" class="touch-only take-over-only">
     <button type="button" class="float paste-open" aria-label="Paste">📋</button>
     <button type="button" class="float" data-key="Backspace" aria-label="Delete">⌫</button>
     <button type="button" class="float" data-key="Enter" aria-label="Enter">↵</button>
@@ -205,6 +210,7 @@ const pasteBox = document.getElementById("paste");
 const pasteText = document.getElementById("paste-text");
 const botName = document.body.dataset.bot;
 const expires = Number(document.body.dataset.expires);
+const watching = document.body.dataset.mode === "watch";
 
 const waiting = [];                  // requests not sent yet, oldest first: {path, body, then}
 let sending = false;
@@ -231,6 +237,29 @@ start();
 
 function start() {
   settleInTelegram();
+  task.addEventListener("click", toggleMore);
+  document.getElementById("more-toggle").addEventListener("click", toggleMore);
+  view.addEventListener("pointerdown", closeMore, true);
+  view.addEventListener("contextmenu", (event) => event.preventDefault());
+  new ResizeObserver(() => {
+    layOut();
+    if (!watching) fitLater();
+  }).observe(view);
+  showTimeLeft();
+  setInterval(showTimeLeft, MINUTE / 4);
+  followFrames();
+  if (watching) startWatching();
+  else takeHold();
+}
+
+/** Watching: the browser shows as it is, scaled to the page, until Stop watching. */
+function startWatching() {
+  document.getElementById("stop-watching").addEventListener("click",
+    () => finish("done", "You stopped watching; you can close this page."));
+}
+
+/** A take-over: the person's mouse, fingers and keyboard reach the browser, fitted to their screen. */
+function takeHold() {
   document.body.classList.toggle("mouse", matchMedia("(pointer: fine)").matches);
   document.addEventListener("pointermove", useMouseLayout);
   screen.addEventListener("pointerdown", (event) => (isMouse(event) ? pressMouse(event) : startTouch(event)));
@@ -239,9 +268,7 @@ function start() {
   screen.addEventListener("pointercancel", cancelTouch);
   screen.addEventListener("touchend", keyboardForTap);
   pane.addEventListener("pointerdown", tapBeside);
-  view.addEventListener("pointerdown", closeMore, true);
   view.addEventListener("wheel", turnWheel, { passive: false });
-  view.addEventListener("contextmenu", (event) => event.preventDefault());
   keys.addEventListener("keydown", keyDown);
   keys.addEventListener("input", typeKeys);
   keys.addEventListener("focus", startTyping);
@@ -255,21 +282,12 @@ function start() {
     button.addEventListener("pointerdown", (event) => event.preventDefault());  // the keyboard stays up
     button.addEventListener("click", () => pressKeyButton(button.dataset.key));
   }
-  task.addEventListener("click", toggleMore);
-  document.getElementById("more-toggle").addEventListener("click", toggleMore);
   document.getElementById("done").addEventListener("click",
     () => finish("done", `✅ Done, thank you. ${botName} carries on; you can close this page.`));
   document.getElementById("cant").addEventListener("click",
     () => finish("gave-up", `Thanks for trying. ${botName} takes it from here; you can close this page.`));
   window.visualViewport?.addEventListener("resize", followVisibleArea);
   window.visualViewport?.addEventListener("scroll", followVisibleArea);
-  new ResizeObserver(() => {
-    layOut();
-    fitLater();
-  }).observe(view);
-  showTimeLeft();
-  setInterval(showTimeLeft, MINUTE / 4);
-  followFrames();
   followFields();
 }
 
@@ -948,7 +966,7 @@ function settleInTelegram() {
   post("web_app_ready");
   post("web_app_expand");
   post("web_app_setup_swipe_behavior", { allow_vertical_swipe: false });
-  post("web_app_setup_closing_behavior", { need_confirmation: true });
+  post("web_app_setup_closing_behavior", { need_confirmation: !watching });
 }
 
 function end(note) {
