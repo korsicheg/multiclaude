@@ -7,10 +7,11 @@ ACCESS="$TELEGRAM_DIR/access.json"
 export LC_ALL=C.UTF-8
 
 JOB_TIMEOUT=3600  # seconds; a scheduled job still running after this is stopped
+JOB_BASH_TIMEOUT_MS=1200000  # a job's tg may wait 15 minutes for a pause in the person's talk (talking.py)
 RUNS_KEPT=200     # each person's latest job runs kept for the control panel's Activity
 PREVIEW_MAX=300   # characters of a run's answer kept with it
 TG_HELD=75        # tg's exit code when Telegram was out of reach and it holds the message to send later
-JOB_PROMPT='You are running as a scheduled job, not a live chat. Your final response is sent to the user on Telegram verbatim, so make it the message itself: no preamble, in Markdown as described under "Formatting" in your instructions. To send files as well, use `tg send --file PATH`. If there is nothing worth telling the user, respond with exactly NOTHING.'
+JOB_PROMPT='You are running as a scheduled job, not a live chat. Your final response is sent to the user on Telegram verbatim, so make it the message itself: no preamble, in Markdown as described under "Formatting" in your instructions. To send files as well, use `tg send --file PATH`. If there is nothing worth telling the user, respond with exactly NOTHING. Messages you send with tg wait for a pause in the conversation between the user and their live assistant (at most 15 minutes) before they go out, so give tg no short timeout. Only for what cannot wait, such as an alert to leave now, add --now (tg send --now, tg ask --now).'
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -436,7 +437,7 @@ job_title() {
 }
 
 cmd_job() {
-  local user prompt ws id title started output answer outcome status=0 sending=0 preview="" cost=""
+  local user prompt ws id title started output answer outcome status=0 sending=0 preview="" cost="" job_mark=1
   local -a claude_options=()
   user=$(pick_user "$@"); [ "${1:-}" = "--user" ] && shift 2
   # The job's own limits, each one of Claude Code's flags:
@@ -444,8 +445,10 @@ cmd_job() {
   #     it wasn't given (a job that only reads and takes notes, say);
   #   --deny: never these tools, MCP ones included (sending mail, printing…);
   #   --model: this model rather than the person's saved one (a cheaper one for frequent jobs).
+  # --now: its messages go at once, not after a pause in the person's talk (talking.py).
   while true; do
     case "${1:-}" in
+      --now) job_mark=now; shift ;;
       --tools) claude_options+=(--tools "${2:-}" --strict-mcp-config); shift 2 ;;
       --deny) claude_options+=(--disallowedTools "${2:-}"); shift 2 ;;
       --model) claude_options+=(--model "${2:-}"); shift 2 ;;
@@ -453,7 +456,7 @@ cmd_job() {
     esac
   done
   prompt="$*"
-  [ -n "$prompt" ] || die 'usage: assistant job [--user <name>] [--tools <tools>] [--deny <tools>] [--model <model>] "<instructions>"'
+  [ -n "$prompt" ] || die 'usage: assistant job [--user <name>] [--now] [--tools <tools>] [--deny <tools>] [--model <model>] "<instructions>"'
   ws="$HOME/workspaces/$user"
   id=$(user_field "$user" telegram_id)
   [ -n "$id" ] && [ -d "$ws" ] || die "unknown user '$user' (see $USERS)"
@@ -473,7 +476,8 @@ cmd_job() {
   # load the Telegram plugin: a second copy would take over the live bot, and a
   # failed one makes Claude skip the plugin at the next start. The prompt goes in
   # on stdin, so one starting with "-" isn't taken for an option.
-  output=$(cd "$ws" && printf '%s' "$prompt" | TG_CHAT_ID="$id" ASSISTANT_USER="$user" \
+  output=$(cd "$ws" && printf '%s' "$prompt" | TG_CHAT_ID="$id" ASSISTANT_USER="$user" ASSISTANT_JOB="$job_mark" \
+             BASH_DEFAULT_TIMEOUT_MS="$JOB_BASH_TIMEOUT_MS" BASH_MAX_TIMEOUT_MS="$JOB_BASH_TIMEOUT_MS" \
              timeout "$JOB_TIMEOUT" claude -p --output-format json \
              --settings "$TELEGRAM_PLUGIN_OFF" \
              --permission-mode auto --permission-prompts none --no-session-persistence \
@@ -496,7 +500,7 @@ cmd_job() {
     outcome=sent preview=$answer
   fi
   printf '=== %s | %s | %s\n%s\n\n' "$(date -Is)" "$user" "$prompt" "$answer" >> "$ROOT/logs/jobs.log"
-  if [ "$outcome" != nothing ] && ! printf '%s' "$answer" | cmd_notify --user "$user"; then
+  if [ "$outcome" != nothing ] && ! printf '%s' "$answer" | ASSISTANT_JOB="$job_mark" cmd_notify --user "$user"; then
     sending=1
     [ "$outcome" = failed ] || outcome=failed preview="Couldn't send it on Telegram: $answer"
   fi
@@ -805,7 +809,7 @@ assistant start-users           Start any user assistant that isn't running, unl
 assistant wake <name>           Start a user's assistant that was put to sleep while idle
                                 ("hibernate_after_minutes" in config.json), as their next
                                 message does
-assistant job [--user <name>] [--tools <tools>] [--deny <tools>] [--model <model>] "<task>"
+assistant job [--user <name>] [--now] [--tools <tools>] [--deny <tools>] [--model <model>] "<task>"
                                 Run a one-shot task in that user's workspace and send them
                                 the result (used by cron; default user: the owner); with
                                 --tools, only those built-in tools and no MCP servers; with

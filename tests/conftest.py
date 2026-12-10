@@ -36,7 +36,8 @@ home = Path(os.environ["FAKE_CLAUDE_DIR"])
 args = sys.argv[1:]
 stdin = sys.stdin.read() if select.select([sys.stdin], [], [], 1)[0] else ""
 with open(home / "calls.jsonl", "a") as f:
-    f.write(json.dumps({"args": args, "cwd": os.getcwd(), "stdin": stdin}) + "\n")
+    f.write(json.dumps({"args": args, "cwd": os.getcwd(), "stdin": stdin,
+                        "env": {k: os.environ[k] for k in ("ASSISTANT_JOB", "BASH_DEFAULT_TIMEOUT_MS") if k in os.environ}}) + "\n")
 
 
 def merge(into, data):

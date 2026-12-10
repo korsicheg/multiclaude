@@ -448,6 +448,7 @@ def test_a_message_is_queued_with_the_header_and_body(r, desk):
     assert (item.body, item.msg_id) == ("hello\nthere", "5")
     assert alice.turn.busy
     assert (r.telegram.MESSAGES / ALICE_CHAT).read_text().split()[0] == "5"
+    assert (r.paths.TALKING / ALICE_CHAT).exists()  # a scheduled job's message now waits for a pause
 
 
 def test_an_envelope_from_the_relay_that_nothing_takes_is_dropped(r, desk, capsys):

@@ -10,7 +10,7 @@ import threading
 import time
 import traceback
 
-from multiclaude import addons, background, bot, config, jsonfile, paths, telegram
+from multiclaude import addons, background, bot, config, jsonfile, paths, talking, telegram
 from multiclaude import users as registry
 from multiclaude.channels import TelegramChat
 from multiclaude.log import log
@@ -397,6 +397,7 @@ class Desk:
         (on_message): to, another person's whose message it answers (writer_of), or user's own."""
         to = to or user
         to.pickups.cancel()  # with a new message the assistant carries on anyway, its last turn in view
+        talking.mark(user.chat_id)  # a scheduled job's message waits for a pause in what they're saying
         if msg.via and not msg.reaction:
             telegram.ChatHistory(msg.chat).pass_on(msg.msg_id, to.name, msg.via.msg_id)  # what user sends next follows it
         if not any(addons.call("on_message", to, msg, now)):

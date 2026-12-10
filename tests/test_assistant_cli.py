@@ -192,6 +192,35 @@ def test_a_job_sends_its_answer_and_records_its_cost(home):
     assert "Rain at 5pm." in home.jobs_log()
 
 
+def test_a_jobs_answer_waits_for_a_pause_in_the_persons_talk(home):
+    """A job runs marked as one, so its tg calls, and the answer sent for it, wait (talking.py)."""
+    home.fake.on(["-p"], stdout=job_answer("Rain at 5pm."))
+    mark = home.root / "state" / "talking" / ALICE_CHAT
+    mark.parent.mkdir(parents=True)
+    almost = time.time() - (3 * 60 - 1.5)
+    mark.touch()
+    os.utime(mark, (almost, almost))
+    started = time.monotonic()
+
+    assert home.run("job", "--user", "alice", "check the weather").returncode == 0
+
+    assert time.monotonic() - started >= 1 and home.sent() == ["Rain at 5pm."]
+    assert home.fake.calls[0]["env"] == {"ASSISTANT_JOB": "1", "BASH_DEFAULT_TIMEOUT_MS": "1200000"}
+
+
+def test_a_job_that_cant_wait_sends_at_once(home):
+    home.fake.on(["-p"], stdout=job_answer("Leave by 9:35."))
+    mark = home.root / "state" / "talking" / ALICE_CHAT
+    mark.parent.mkdir(parents=True)
+    mark.touch()
+    started = time.monotonic()
+
+    home.run("job", "--user", "alice", "--now", "leave-now alert")
+
+    assert time.monotonic() - started < 30 and home.sent() == ["Leave by 9:35."]
+    assert home.fake.calls[0]["env"]["ASSISTANT_JOB"] == "now" and home.fake.calls[0]["stdin"] == "leave-now alert"
+
+
 def test_a_job_marks_its_folder_trusted_so_its_allowed_tools_count(home):
     (home.home / ".claude.json").write_text(json.dumps({"projects": {"/elsewhere": {"x": 1}}, "theme": "dark"}))
     home.fake.on(["-p"], stdout=job_answer("NOTHING"))
