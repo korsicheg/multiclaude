@@ -76,6 +76,7 @@ cmd_install() {
   install_rules
   install_telegram_plugin
   install_services
+  install_needrestart_config
   install_shared_sync
   install_health_samples
   echo "Installed for $(id -un). Next: assistant setup"
@@ -185,6 +186,13 @@ install_services() {
   done
   sudo systemctl daemon-reload
   sudo systemctl enable assistant-watcher >/dev/null 2>&1
+}
+
+# needrestart restarted the bot's services after library updates in the middle of people's work; the
+# router restarts them itself once everyone is idle (ARCHITECTURE.md, "It moves the bot onto…").
+install_needrestart_config() {
+  [ -d /etc/needrestart/conf.d ] || return 0
+  sudo install -m 644 "$ROOT/system/needrestart.conf" /etc/needrestart/conf.d/assistant.conf
 }
 
 # Every 10 minutes, `assistant shared sync` moves what every person has into ~/.claude (README).

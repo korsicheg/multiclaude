@@ -462,12 +462,13 @@ def r(tmp_path, monkeypatch):
     fresh_multiclaude_in(tmp_path, monkeypatch)
     from multiclaude import access, asleep, paths, telegram, tmux
     from multiclaude.router import (about, asks, claude_ui, desk, hibernate, inbound, limits, plugins, poller, recovery,
-                                    rich, session, switching, telegram_entrance, updates, upgrade, usage, work)
+                                    rich, session, switching, system_updates, telegram_entrance, updates, upgrade, usage,
+                                    work)
     r = SimpleNamespace(paths=paths, telegram=telegram, tmux=tmux, about=about, asks=asks, claude_ui=claude_ui, desk=desk,
                         asleep=asleep, hibernate=hibernate, access=access, entrance=telegram_entrance, updates=updates,
                         rich=rich,
                         messages=inbound, limits=limits, plugins=plugins, poller=poller, recovery=recovery, session=session,
-                        switching=switching, upgrade=upgrade, usage=usage, work=work,
+                        switching=switching, system_updates=system_updates, upgrade=upgrade, usage=usage, work=work,
                         api_calls=[], keystrokes=[], unreachable=False, results={}, uploads=[])
 
     class RecordingBot:
@@ -499,6 +500,7 @@ def r(tmp_path, monkeypatch):
     monkeypatch.setattr(desk, "in_background", lambda fn, *a: fn(*a))
     monkeypatch.setattr(work.Worker, "start", lambda self: None)  # tests drive the queues themselves
     monkeypatch.setattr(recovery.Network, "start", lambda self: None)  # tests set what it finds
+    monkeypatch.setattr(system_updates, "stale_services", lambda: set())  # never the machine's needrestart
     monkeypatch.setattr(tmux, "run", run_tmux)
     monkeypatch.setattr(time, "sleep", lambda s: None)
     monkeypatch.setattr(switching, "SETTINGS_LOCK_WAIT", 0.2)

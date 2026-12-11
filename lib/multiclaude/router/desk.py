@@ -18,6 +18,7 @@ from multiclaude.router import (about, asks, hibernate, limits, mcp_login, panel
                                 switching, telegram_entrance, told, usage, work)
 from multiclaude.router import inbound as messages
 from multiclaude.router.session import Session
+from multiclaude.router.system_updates import SystemUpdates
 from multiclaude.router.upgrade import Upgrader
 
 POLL = 0.5
@@ -72,6 +73,7 @@ class Desk:
         self.workers = {}                # session name -> the Worker for its queue
         self.limits = limits.LimitAlerts()
         self.upgrader = Upgrader()
+        self.system_updates = SystemUpdates()
         self.hibernator = hibernate.Hibernator()
         self.poller = poller.PollerWatch(self.desk) if self.desk else None
         self.network = recovery.Network(recovery.targets())
@@ -167,6 +169,7 @@ class Desk:
         self.send_held(now)
         self.panel.tick(now)
         self.upgrader.tick(now, self.sessions(), self.users.get(self.owner))
+        self.system_updates.tick(now, self.sessions(), self.users.get(self.owner))
         self.hibernator.tick(now, list(self.users.values()))
         addons.call("on_tick", self, now)
         if self.desk:

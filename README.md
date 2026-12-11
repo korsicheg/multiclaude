@@ -276,6 +276,7 @@ The router also:
 - copes with the machine losing its network. Replies that can't reach Telegram are held and go out once they can, marked with when they were written; a request whose turn failed because Claude couldn't be reached is picked up again by itself; and the owner gets a quiet note about an outage of 3 minutes or more.
 - keeps the bot listening: if the front desk's Telegram plugin stops, the router restarts the front desk within two minutes and tells the owner. Messages sent meanwhile arrive then.
 - keeps Claude Code current: it runs `claude update` every half hour and restarts each session still on an older version once it has been idle for 5 minutes, conversation included. The owner gets one message per update.
+- restarts itself onto what a system update replaced, once nobody is in the middle of anything: `assistant install` tells needrestart to leave the bot's services alone, as it restarted them right after unattended-upgrades, mid-request or not. A new kernel still needs a reboot.
 
 Button taps, what a reply quotes, reactions, formatted messages and a paired person's `/help` reach the router through a small patch to the Telegram plugin (`bin/patch-telegram-plugin`), which the front desk reapplies before every start, so plugin updates keep it. The same patch keeps the bot's Telegram connection with the front desk: another session that starts the plugin, such as a `claude mcp list` in `~/assistant`, gets its tools but doesn't poll.
 
@@ -372,7 +373,7 @@ To restore on a new machine, follow the setup above, put these back, and run `as
 cd ~/assistant && git pull && assistant install
 ```
 
-`assistant install` copies the systemd units and the assistants' rules again, and adds any cron line of its own that's missing; everything else is linked into the repo and follows it. Then restart what changed: `sudo systemctl restart assistant-watcher` for the router, `assistant restart` for everything, and `assistant relay deploy` after a change in `relay/`.
+`assistant install` copies the systemd units, needrestart's setting and the assistants' rules again, and adds any cron line of its own that's missing; everything else is linked into the repo and follows it. Then restart what changed: `sudo systemctl restart assistant-watcher` for the router, `assistant restart` for everything, and `assistant relay deploy` after a change in `relay/`.
 
 ## Development
 

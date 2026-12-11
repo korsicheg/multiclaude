@@ -229,6 +229,20 @@ def test_a_queued_report_written_down_mid_turn_leaves_the_turn_running(r, tmp_pa
     assert (turn.busy, turn.in_turn) == (True, True)
 
 
+def test_an_item_the_claude_process_queued_just_before_a_restart_doesnt_keep_the_session_busy(r, tmp_path):
+    from multiclaude.router.turn import QUEUED_TURN_GRACE
+    s = session(r, tmp_path)
+    s.turn.handle({"type": "queue-operation", "operation": "enqueue"})  # the old process's, gone with it
+    s.turn.handle({"type": "queue-operation", "operation": "enqueue"})
+    s.turn.handle({"type": "queue-operation", "operation": "dequeue"})
+    s.turn.handle(LEFTOVER_TASK_REPORT)
+    s.turn.last_write = time.time() - QUEUED_TURN_GRACE - 1
+
+    s.read(time.time())
+
+    assert (s.turn.busy, s.turn.pending, s.turn.notice) == (False, 0, None)
+
+
 def test_session_notes_replies_sent_with_tg(r, tmp_path):
     turn = session(r, tmp_path).turn
     turn.handle({"type": "assistant", "message": {"content": [
@@ -1746,6 +1760,73 @@ def test_a_session_that_got_busy_meanwhile_is_not_restarted(r, desk, monkeypatch
     r.work.serve(alice, time.time())
 
     assert restarted == [] and alice.queue == [] and alice.upgrade_tried is None
+
+
+# --- system updates ----------------------------------------------------------------------------
+
+def test_of_what_needrestart_lists_only_the_bots_own_services_count(r):
+    batch = ("NEEDRESTART-VER: 3.6\nNEEDRESTART-KSTA: 3\nNEEDRESTART-SVC: assistant.service\n"
+             "NEEDRESTART-SVC: dbus.service\nNEEDRESTART-SESS: ubuntu @ user manager service\n")
+
+    assert r.system_updates.listed_services(batch) & r.system_updates.SERVICES == {"assistant.service"}
+
+
+def after_an_update(r, desk, monkeypatch, alice_idle):
+    """needrestart has found the bot's service running replaced files; Alice's assistant is idle or
+    busy, and the other sessions are down. Returns the restarts asked for."""
+    restarted = []
+    monkeypatch.setattr(r.system_updates, "restart_services", lambda services: restarted.append(sorted(services)))
+    monkeypatch.setattr(desk.desk, "claude_proc", lambda: None)
+    monkeypatch.setattr(desk.users["bob"], "claude_proc", lambda: None)
+    alice = desk.users["alice"]
+    monkeypatch.setattr(alice, "claude_proc", lambda: (1234, 999))
+    monkeypatch.setattr(alice, "can_upgrade", lambda now, proc: alice_idle)
+    updates = desk.system_updates
+    updates.packages_seen = r.system_updates.packages_changed_at()
+    updates.stale, updates.stale_since = {"assistant.service"}, time.time()
+    return restarted
+
+
+def tick_updates(desk, now=None):
+    desk.system_updates.tick(now or time.time(), [desk.desk, *desk.users.values()], desk.users["alice"])
+
+
+def test_the_bot_restarts_onto_an_update_once_everyone_is_idle(r, desk, monkeypatch):
+    restarted = after_an_update(r, desk, monkeypatch, alice_idle=True)
+
+    tick_updates(desk)
+
+    assert restarted == [["assistant.service"]] and desk.system_updates.stale == set()
+
+
+@pytest.mark.parametrize("waiting", ["approval", "pending_login"])
+def test_the_bot_doesnt_restart_onto_an_update_while_something_waits_on_someone(r, desk, monkeypatch, waiting):
+    restarted = after_an_update(r, desk, monkeypatch, alice_idle=True)
+    setattr(desk.users["alice"], waiting, {"server": "github"})
+
+    tick_updates(desk)
+
+    assert restarted == [] and sent(r) == []
+
+
+def test_the_owner_hears_once_when_the_bot_has_waited_a_day_to_restart_onto_an_update(r, desk, monkeypatch):
+    restarted = after_an_update(r, desk, monkeypatch, alice_idle=False)
+    later = time.time() + r.system_updates.REPORT_AFTER
+
+    tick_updates(desk, later)
+    tick_updates(desk, later + r.system_updates.CHECK_EVERY)
+
+    (text,) = sent(r, ALICE_CHAT)
+    assert "hasn't restarted onto them yet: Alice busy each time it looked." in text and restarted == []
+
+
+def test_a_package_change_has_needrestart_look_again(r, desk, monkeypatch):
+    monkeypatch.setattr(r.system_updates, "stale_services", lambda: {"assistant-watcher.service"})
+
+    tick_updates(desk)
+    desk.system_updates.checker.join()
+
+    assert desk.system_updates.stale == {"assistant-watcher.service"}
 
 
 # --- asleep while idle -------------------------------------------------------------------------
