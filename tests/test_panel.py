@@ -2,6 +2,7 @@
 side is tested in relay/test/panel.test.js, how the page words things in relay/test/format.test.js and
 its sparklines in relay/test/sparkline.test.js."""
 import json
+import os
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -71,6 +72,17 @@ def test_opening_the_panel_puts_a_snapshot_then_another_with_the_servers_checked
     assert second["usage"]["plan"] == [{"label": "5-hour", "used": 12.0, "resets": 1_791_540_000.0}]
     assert second["claude"]["models"] == ["opus", "sonnet", "haiku", "fable"]
     assert (second["claude"]["saved_model"], second["claude"]["saved_effort"]) == (None, None)
+
+
+def test_stale_plan_limits_say_when_they_were_fetched(r, panel):
+    write_json(r.usage.PLAN_CACHE, {})
+    tap(panel, "refresh")
+    assert last_snapshot(r)["usage"]["plan_as_of"] is None
+
+    fetched = time.time() - r.usage.PLAN_STALE - 60
+    os.utime(r.usage.PLAN_CACHE, (fetched, fetched))
+    tap(panel, "refresh")
+    assert last_snapshot(r)["usage"]["plan_as_of"] == fetched
 
 
 def test_the_panel_lists_only_the_persons_own_jobs_with_their_next_run(r, panel):

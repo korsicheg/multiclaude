@@ -13,7 +13,7 @@ Each person gets their own Claude Code session, folder (`~/workspaces/<name>`), 
 - **Assistants:** one tmux session per person (`u-<name>`), started by `bin/run-user.sh`, in that person's folder. Each replies through `bin/tg`, which calls the Telegram Bot API.
 - **Scheduled jobs:** cron lines the assistants write, each running `assistant job`: a one-shot Claude in a person's folder whose answer is sent to them.
 - **Shared plugins and skills:** each person installs their own; `assistant shared sync` moves what everyone has into `~/.claude`, so there's one copy to keep up to date.
-- **Machine health:** every 5 minutes, `assistant health sample` checks CPU, memory, swap, disks, the router and each person's assistant. The owner gets a Telegram message when something runs high or stops, and again when it's fine, and sees the machine in the control panel.
+- **Machine health:** every 5 minutes, `assistant health sample` checks CPU, memory, swap, disks, the router, each person's assistant and fetching the plan's limits. The owner gets a Telegram message when something runs high or stops, and again when it's fine, and sees the machine in the control panel.
 - **Browser take-overs:** when an assistant's browser hits something only its person can do (a CAPTCHA, a payment confirmation), `bin/takeover` sends them a private link to that browser, live, through a Cloudflare quick tunnel. They work in it on their phone or computer, tap Done, and the assistant carries on.
 - **Relay and control panel** (optional): a Cloudflare Worker in `relay/` that serves the control panel, a Telegram Mini App, and holds its taps until the router collects them. Add-ins that bring other apps (Slack, Siri, OwnTracks, a Reminders shortcut) come in through it too.
 
@@ -174,7 +174,7 @@ claude-usage login <code>     # with the code it shows
 claude-usage                  # prints the usage JSON
 ```
 
-The login is kept in `~/.config/claude-usage/credentials.json` and refreshes by itself.
+The login is kept in `~/.config/claude-usage/credentials.json` and refreshes by itself, until its refresh token expires: then fetching fails, `claude-usage` says why, and you sign in again as above. While fetching fails, the control panel shows how old the limits are instead of when they reset, and once they're an hour old the owner gets an alert (see [Machine health](#machine-health)). A plan without a 5-hour limit, such as Ultra, shows only its weekly ones.
 
 ### The control panel and the relay
 
@@ -296,7 +296,7 @@ It needs `cloudflared`, which `assistant install` adds, and no Cloudflare accoun
 
 ## Machine health
 
-Cron runs `assistant health sample` every 5 minutes (`assistant install` adds the line). Each sample reads how busy the CPU was since the last one, the load, memory and swap used, each disk, the uptime, the five programs using the most memory, the apps hosted in Podman (each pod with how many of its containers run and their memory), whether the router is running and whether each person's assistant is. A week of samples is kept in `~/assistant/state/health/`.
+Cron runs `assistant health sample` every 5 minutes (`assistant install` adds the line). Each sample reads how busy the CPU was since the last one, the load, memory and swap used, each disk, the uptime, the five programs using the most memory, the apps hosted in Podman (each pod with how many of its containers run and their memory), whether the router is running, whether each person's assistant is, and whether the plan's limits can be fetched. A week of samples is kept in `~/assistant/state/health/`.
 
 The owner gets a Telegram message when one of these goes wrong, and again when it's fine, never in between. The message has the numbers, and for CPU and memory the programs using the most memory, named by whose they are (`claude (ada)`, `Chrome, 34 processes`). The defaults:
 
@@ -309,6 +309,7 @@ The owner gets a Telegram message when one of these goes wrong, and again when i
 | The router (`assistant-watcher`) | not running, at once | running |
 | Telegram, when the router polls it itself | no answer to its polling for 2 samples | answered |
 | A person's assistant | no Claude Code in its tmux session for 2 samples, unless it was put to sleep while idle | running |
+| The plan's limits, where `claude-usage` has a login | the last fetch failed, tried once more, and the last one that worked is over an hour old | fetched |
 
 The gap between the two numbers keeps a value hovering at the line from sending a message every 5 minutes. To change any of them, add a `"health"` section to `~/assistant/config.json` with only what you change; the next sample uses it:
 
@@ -316,7 +317,7 @@ The gap between the two numbers keeps a value hovering at the line from sending 
 {"health": {"ram": {"at": 95, "clear": 85, "samples": 2}, "disk": {"at": 80, "critical": 90, "critical_clear": 85}}}
 ```
 
-The keys are `cpu`, `ram`, `swap` and `disk` (`at`, `clear`, `samples`, and for disks `critical`, `critical_clear`), `router`, `telegram` and `assistant` (`samples`). The alerts go out like `assistant notify`, straight through Telegram's Bot API, so the owner still hears when the router is what's down. A machine that's off can't say so: then the samples stop, and the control panel's Machine section says how old the last one is.
+The keys are `cpu`, `ram`, `swap` and `disk` (`at`, `clear`, `samples`, and for disks `critical`, `critical_clear`), `router`, `telegram`, `assistant` and `plan_limits` (`samples`). The alerts go out like `assistant notify`, straight through Telegram's Bot API, so the owner still hears when the router is what's down. A machine that's off can't say so: then the samples stop, and the control panel's Machine section says how old the last one is.
 
 In the control panel, the owner sees the machine with bars for CPU, memory, swap and each disk, a sparkline of the last 24 hours under CPU, memory and the fullest disk (touch it to read a time), the alerts standing, the router and each assistant, the uptime, the programs using the most memory, and, when the machine hosts apps in Podman, each one with whether it's up and its memory. On the machine:
 

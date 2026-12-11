@@ -129,7 +129,8 @@ def usage_part(status):
     limits, _ = usage.plan_limits()
     return {"context": {"used": used, "size": size, "percent": percent} if size else None,
             "cost": (status.get("cost") or {}).get("total_cost_usd"),
-            "plan": [{"label": label, "used": used, "resets": resets} for label, used, resets in limits]}
+            "plan": [{"label": label, "used": used, "resets": resets} for label, used, resets in limits],
+            "plan_as_of": usage.plan_stale_as_of()}
 
 
 def jobs_part(jobs, now):
@@ -178,10 +179,12 @@ def machine_part():
 
 def fingerprint(snapshot):
     """What has to change for a snapshot to go to the relay again: anything, but usage only in steps
-    of USAGE_STEP percent and whole dollars, and reset times only to the minute."""
+    of USAGE_STEP percent and whole dollars, and reset times only to the minute. How old stale limits
+    are changes only with a fetch, so it counts as it is."""
     used = snapshot["usage"]
     stepped = {"context": step((used["context"] or {}).get("percent")), "cost": int(used["cost"] or 0),
-               "plan": [(p["label"], step(p["used"]), int((p["resets"] or 0) // 60)) for p in used["plan"]]}
+               "plan": [(p["label"], step(p["used"]), int((p["resets"] or 0) // 60)) for p in used["plan"]],
+               "plan_as_of": used["plan_as_of"]}
     return hashlib.sha256(json.dumps({**snapshot, "usage": stepped}, sort_keys=True).encode()).hexdigest()
 
 

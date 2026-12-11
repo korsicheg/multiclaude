@@ -4,7 +4,7 @@
  * (src/panel.js; the VM's side is lib/multiclaude/router/panel.py). Opening it is one read. After a
  * tap it reads again, and the relay holds that read until the VM puts the snapshot with the answer.
  */
-import { duration, moment, outcomeOf, runFacts, size, tallyText } from "./format.js";
+import { duration, limitDetail, moment, outcomeOf, runFacts, size, tallyText } from "./format.js";
 import { heightOf, peak, sparklinePath, stepAt, stepEnd } from "./sparkline.js";
 
 const tg = window.Telegram?.WebApp;
@@ -307,7 +307,7 @@ function usageRows() {
     rows.push(meter("Context", usage.context.percent, `${tokens(usage.context.used)} of ${tokens(usage.context.size)}`));
   }
   for (const limit of usage.plan) {
-    rows.push(meter(`${limit.label} limit`, limit.used, limit.resets ? `resets in ${duration(limit.resets - now())}` : ""));
+    rows.push(meter(`${limit.label} limit`, limit.used, limitDetail(limit.resets, usage.plan_as_of, now())));
   }
   if (usage.cost != null) {
     rows.push(el("div", { className: "row" }, el("span", { className: "label" }, "This conversation"),
