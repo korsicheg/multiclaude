@@ -169,6 +169,28 @@ def test_the_owner_sees_the_machine_and_no_one_else_does(r, panel):
     assert "machine" not in last_snapshot(r)
 
 
+def test_tabs_are_the_pages_the_persons_own_entry_adds_with_a_title_and_an_https_address(r, panel):
+    users = read_json(r.paths.USERS)
+    users["alice"]["panel_tabs"] = [
+        {"title": " Home ", "url": "https://home.example/"},
+        {"title": "Plain", "url": "http://home.example/"},
+        {"title": "", "url": "https://untitled.example/"},
+        {"title": "A title far too long for a tab", "url": "https://long.example/"},
+        {"title": "No address"},
+        "https://bare.example/",
+        {"title": "Notes", "url": "https://notes.example/?from=panel"},
+    ]
+    write_json(r.paths.USERS, users)
+
+    tap(panel, "refresh")
+    tabs = last_snapshot(r)["tabs"]
+    tap(panel, "refresh", chat=BOB_CHAT)
+
+    assert tabs == [{"title": "Home", "url": "https://home.example/"},
+                    {"title": "Notes", "url": "https://notes.example/?from=panel"}]
+    assert last_snapshot(r)["tabs"] == []
+
+
 def test_before_the_first_sample_the_owner_sees_there_is_none(r, panel):
     tap(panel, "refresh")
     assert last_snapshot(r)["machine"] == {"sample": None}

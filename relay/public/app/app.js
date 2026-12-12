@@ -6,6 +6,7 @@
  */
 import { duration, limitDetail, moment, outcomeOf, runFacts, size, tallyText } from "./format.js";
 import { heightOf, peak, sparklinePath, stepAt, stepEnd } from "./sparkline.js";
+import { pageAddress, SETTINGS, shownTab } from "./tabs.js";
 
 const tg = window.Telegram?.WebApp;
 
@@ -19,6 +20,7 @@ const DISPLAY_MAX = 40;
 const RUNS_FIRST = 10;           // job runs listed before "Show older runs"
 const MODEL_NAMES = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", fable: "Fable" };
 const KEEP_KEY = "keep-switches";  // this phone's Keep after restarts switch, in localStorage
+const TAB_KEY = "tab";             // the tab chosen last on this phone: Settings or a page's address
 const DEFAULT_QUIET_HOURS = "00:00-09:00";
 const UNSIGNED_NOTICE = "Telegram didn't say who opened this page, so it can't show your settings. "
   + "Open it with the Panel button or /config in your chat with the bot.";
@@ -37,6 +39,7 @@ const switching = {};        // "model" | "effort" -> {target, since}: asked for
 const turning = {};          // "plugin:<id>" | "skill:<name>" -> {on, since}: asked for, not in the snapshot yet
 const opened = new Set();    // the plugins, skills and job runs shown opened, kept as the list is drawn again
 let extensionsTab = "plugins";
+let chosenTab = storedChoice(TAB_KEY);
 let olderRunsShown = false;
 let followUntil = 0;         // keep reading changes until then
 let following = false;
@@ -185,6 +188,7 @@ function pausePick(job) {
 function render() {
   if (!snapshot) return;
   showStatus(statusLine());
+  showTabs();
   section("claude", "Claude", claudeRows(), switchingNote());
   section("usage", "Usage", usageRows(), "");
   machineSections();
@@ -197,6 +201,36 @@ function render() {
   else document.getElementById("quiet")?.remove();
   if (addonOn("chat-tidy")) section("tidy", "Tidy chat", tidyRows(), tidyNote());
   else document.getElementById("tidy")?.remove();
+}
+
+/* Settings and the pages their entry adds, as tabs above everything; no tabs while it adds none. */
+function showTabs() {
+  const tabs = snapshot.tabs ?? [];
+  const shown = shownTab(tabs, chosenTab);
+  const bar = document.getElementById("tabs");
+  bar.hidden = !tabs.length;
+  bar.replaceChildren(segmented([SETTINGS, ...tabs.map((tab) => tab.url)], shown, openTab,
+    (url) => tabs.find((tab) => tab.url === url)?.title ?? "Settings"));
+  showPage(tabs.find((tab) => tab.url === shown));
+}
+
+function openTab(url) {
+  chosenTab = url;
+  keepChoice(TAB_KEY, url);
+  tg.HapticFeedback?.selectionChanged();
+  render();
+}
+
+/* The page of the tab shown, in a frame kept while it stays shown, so a new snapshot doesn't load it
+ * again. Settings closes the frame, which stops whatever the page streams, such as cameras. */
+function showPage(tab) {
+  const holder = document.getElementById("page");
+  document.body.classList.toggle("paged", Boolean(tab));
+  document.getElementById("sections").hidden = Boolean(tab);
+  holder.hidden = !tab;
+  if (holder.dataset.url === (tab?.url ?? "")) return;
+  holder.dataset.url = tab?.url ?? "";
+  holder.replaceChildren(...(tab ? [el("iframe", { src: pageAddress(tab.url, tg.initData), title: tab.title })] : []));
 }
 
 /* Whether the owner has an add-in on: its settings show only then. */
@@ -271,17 +305,26 @@ function askSwitch(setting, target, chosen) {
 }
 
 function storedKeep() {
-  try {
-    return localStorage.getItem(KEEP_KEY) === "true";
-  } catch {
-    return false;
-  }
+  return storedChoice(KEEP_KEY) === "true";
 }
 
 function keepAfterRestarts(on) {
   keep = on;
+  keepChoice(KEEP_KEY, String(on));
+}
+
+/* A choice kept on this phone, in localStorage; null when there's none or storage is off. */
+function storedChoice(key) {
   try {
-    localStorage.setItem(KEEP_KEY, String(on));
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function keepChoice(key, value) {
+  try {
+    localStorage.setItem(key, value);
   } catch {
     // storage is off: it holds until the panel closes
   }

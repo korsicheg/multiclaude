@@ -242,7 +242,7 @@ assistant pair <code> <name> "Display Name"     # approves them and closes pairi
 
 `assistant invite off` closes pairing without adding anyone. `assistant pair <code>` without a name only approves the code; `assistant add-user <name> <telegram id> ["Display Name"]` later gives an approved person their assistant. Telegram access is only ever changed on the machine, never from a chat message.
 
-A person's entry in `users.json` can also hold `"timezone"` (an IANA name such as `"Europe/Berlin"`), which sets the times the bot shows them. Their assistant sets it when it learns it, and they can change it in the control panel.
+A person's entry in `users.json` can also hold `"timezone"` (an IANA name such as `"Europe/Berlin"`), which sets the times the bot shows them. Their assistant sets it when it learns it, and they can change it in the control panel. `"panel_tabs"` (`[{"title": "Home", "url": "https://…"}]`, at most 4) adds web pages of their own as tabs in their control panel, after Settings. Each page opens in a frame, with Telegram's signed init data in its address as `tgWebAppData`; the page checks it with the bot's Mini App key (HMAC-SHA256 of the bot token, keyed with `WebAppData`) and should allow the relay as a `frame-ancestors` source.
 
 `"code_mode": true` turns on Claude Code's experimental [Code Mode](https://code.claude.com/docs/en/code-mode) for that person's assistant: Claude writes JavaScript that calls its tools, which saves tokens on tasks across many files. It takes effect at their next `/restart`, with a new conversation, and turning it off needs one too. The first time on a machine, Claude Code asks once in the terminal whether to turn it on: answer it with `assistant attach <name>`. Scheduled jobs don't use it.
 

@@ -40,6 +40,8 @@ SWITCHED = {True: "on", False: "off"}
 OFFER = "⚙️ **Control panel**: your settings, scheduled jobs, MCP servers, plugins and usage."
 SWITCH_SCOPES = {False: " for this session", True: ", also after restarts"}
 MENU_BUTTON = "Panel"  # in place of the ☰ Menu button; the commands still show when you type /
+TABS_MAX = 4            # pages a person's entry can add as tabs, after Settings
+TAB_TITLE_MAX = 20
 
 
 class Refused(Exception):
@@ -106,6 +108,22 @@ def person_part(person):
     """Their settings, the add-ins' as they are in their users.json entry (None when not set)."""
     return {"display": person.display, "timezone": person.timezone,
             **{field: person.get(field) for field in addon_settings()}}
+
+
+def tabs_part(person):
+    """The pages their users.json entry adds to the panel as tabs ("panel_tabs": [{"title", "url"}]),
+    each a short title and an https address; any other is left out."""
+    tabs = person.get("panel_tabs")
+    if not isinstance(tabs, list):
+        return []
+    return [{"title": tab["title"].strip(), "url": tab["url"]} for tab in tabs if valid_tab(tab)][:TABS_MAX]
+
+
+def valid_tab(tab):
+    if not isinstance(tab, dict) or not isinstance(tab.get("title"), str) or not isinstance(tab.get("url"), str):
+        return False
+    address = urllib.parse.urlsplit(tab["url"])
+    return 0 < len(tab["title"].strip()) <= TAB_TITLE_MAX and address.scheme == "https" and bool(address.hostname)
 
 
 def alias(model):
@@ -416,7 +434,7 @@ class Panel:
         person, entry = load_person(user.name), registry.load_users()[user.name]
         jobs = cronjobs.jobs_now(user.name)
         return {"answer": self.answers.get(user.name), "bot": bot.name(), "addons": list(addons.names()),
-                "person": person_part(entry), "claude": claude_part(user, status),
+                "person": person_part(entry), "tabs": tabs_part(entry), "claude": claude_part(user, status),
                 "usage": usage_part(status), "jobs": jobs_part(jobs, now),
                 "activity": activity_part(user.name, jobs, entry.timezone, now),
                 "mcp": {"checked": checked, "checking": user.name in self.checking, "servers": servers},

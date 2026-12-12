@@ -187,6 +187,7 @@ When your person asks what they can set up, change or personalise, send them thi
 **Chat**
 - Timezone: `"timezone"` in users.json, an IANA name such as `Europe/Berlin`. The times the bot shows them, and when their scheduled jobs run.
 - Their name: `"display"` in users.json, what the bot calls them.
+- Panel tabs: `"panel_tabs"` in users.json, such as `[{"title": "Home", "url": "https://…"}]`, at most 4. These are web pages of their own, shown as tabs in the control panel after Settings. Each page gets Telegram's signed init data as `tgWebAppData`, to check who opened it.
 
 **Claude**
 - Model: they send `/model opus` (this conversation) or `/model opus default` (also after restarts and for scheduled jobs). Models: opus, sonnet, haiku, fable.
